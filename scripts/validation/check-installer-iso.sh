@@ -28,7 +28,8 @@ if command -v xorriso >/dev/null 2>&1; then
 else
 	command -v "$DOCKER" >/dev/null 2>&1 || fail "xorriso or $DOCKER is required"
 	log "xorriso is absent; checking inside $IMAGE"
-	report="$("$DOCKER" run --rm -v "$iso_dir:/iso:ro" "$IMAGE" bash -c '
+	report="$("$DOCKER" run --rm -e DEBIAN_FRONTEND=noninteractive \
+		-v "$iso_dir:/iso:ro" "$IMAGE" bash -c '
 		set -Eeuo pipefail
 		apt-get update -qq
 		apt-get install -y -qq --no-install-recommends xorriso >/dev/null

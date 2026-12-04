@@ -11,10 +11,11 @@ make test        # lint + branding + ISO structure + checksum + package lists
 make checksum    # only verify the ISO SHA-256
 ```
 
-`make test` expects a built image at
-`build/output/velcora-<VERSION>-amd64.iso` and its `.sha256` file. The ISO
-checks use host `xorriso` when present and otherwise a disposable
-`debian:trixie` container, so no live-build tools are needed on the host.
+`make test` expects both built images and their checksum files:
+`build/output/velcora-<VERSION>-live-amd64.iso` and
+`build/output/velcora-<VERSION>-installer-amd64.iso`. The ISO checks use host
+`xorriso` when present and otherwise a disposable `debian:trixie` container,
+so no live-build tools are needed on the host.
 
 The package-list check resolves every entry in a trixie container with the
 same pinned unstable/contrib source used by the build. It does not install
@@ -25,7 +26,7 @@ anything on the host.
 ```sh
 make test-boot
 # or, with a specific image and timeout:
-testing/boot/boot-test.sh --iso build/output/velcora-0.1.0-dev-amd64.iso --mode both --timeout 300
+testing/boot/boot-test.sh --iso build/output/velcora-0.1.0-dev-live-amd64.iso --mode both --timeout 300
 ```
 
 The script boots the ISO under BIOS and UEFI (OVMF), takes framebuffer
