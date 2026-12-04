@@ -16,7 +16,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    container: debian:trixie
+    timeout-minutes: 240
     permissions:
       contents: write
     steps:
@@ -25,24 +26,28 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Free disk space
+      - name: Validate release version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: bash scripts/release/validate-version.sh "$GITHUB_REF_NAME"
+
+      - name: Install native ISO build tools
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
-            /opt/hostedtoolcache/CodeQL /usr/local/share/boost \
-            /usr/share/swift /usr/local/share/powershell /usr/share/miniconda \
-            /opt/microsoft /usr/local/lib/node_modules /usr/local/share/chromium \
-            /usr/share/chrome /usr/share/firefox /usr/lib/firefox /usr/lib/mono \
-            /usr/lib/jvm /usr/lib/R /usr/share/r /usr/local/go /opt/az \
-            /usr/lib/postgresql /usr/lib/mysql /usr/share/mysql \
-            /usr/share/postgresql /usr/local/share/.cache
-          sudo apt-get clean
-          df -h /
+          apt-get update
+          apt-get install -y --no-install-recommends make live-build simple-cdd dpkg-dev python3 librsvg2-bin \
+            ca-certificates fonts-dejavu-core dosfstools mtools \
+            squashfs-tools xorriso isolinux syslinux-common syslinux-efi \
+            grub-pc-bin grub-efi-amd64-bin
 
       - name: Build ISO
         run: make iso
 
       - name: Verify ISO
-        run: make test
+        run: |
+          ./scripts/validation/check-branding.sh
+          ./scripts/validation/check-iso.sh
+          ./scripts/validation/check-installer-iso.sh
+          ./scripts/validation/checksum.sh "build/output/velcora-$(tr -d '[:space:]' < VERSION)-live-amd64.iso"
+          ./scripts/validation/checksum.sh "build/output/velcora-$(tr -d '[:space:]' < VERSION)-installer-amd64.iso"
 
       - name: Upload ISO artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -52,6 +57,7 @@ jobs:
             build/output/*.iso
             build/output/*.sha256
             build/output/build.log
+            build/output/installer-build.log
           if-no-files-found: error
           retention-days: 14
           compression-level: 0

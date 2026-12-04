@@ -1,18 +1,25 @@
 # Development
 
-How to build, test and change VELCORA.  The image is Debian 13 (trixie) amd64,
-built with live-build inside a `debian:trixie` container.
+How to build, test and change VELCORA. The image is Debian 13 (trixie) amd64,
+built with the host's live-build and Simple-CDD tools, following Kali's
+shell-script build approach.
 
 ## Requirements
 
-- Docker (the build and most checks run in containers)
+- Debian 13 amd64 recommended, or another Debian-based host with compatible
+  build tools
 - `make`, `bash`, `git`
-- 15 GiB free disk and a network connection for a full build
-- Optional: `shellcheck`, `xorriso`, `qemu-system-x86`, `ovmf` for the checks
-  and boot test on the host; each falls back to a container or is skipped
-  with a clear error.
+- `live-build`, `simple-cdd`, `dpkg-dev`, `python3`, `librsvg2-bin`,
+  `ca-certificates`, `fonts-dejavu-core`, `dosfstools`, `mtools`,
+  `squashfs-tools`, `xorriso`, `isolinux`, `syslinux-common`, `syslinux-efi`,
+  `grub-pc-bin`, `grub-efi-amd64-bin`, and `sudo`
+- 25 GiB free disk and a network connection for both images
+- Optional: `shellcheck`, `qemu-system-x86`, and `ovmf` for lint and boot
+  checks. Package-list resolution and some fallback checks still use Docker.
 
-No live-build, debootstrap or Debian tooling is installed on the host.
+Install the build packages with `sudo apt install` before building. The
+scripts check the host, architecture and required commands before modifying
+the build work directories.
 
 ## Commands
 
@@ -20,32 +27,38 @@ No live-build, debootstrap or Debian tooling is installed on the host.
 make help       # list targets
 make validate   # static build-configuration checks (seconds)
 make lint       # validate + shellcheck + Python syntax
-make iso        # render branding, stage sources, run live-build
+make iso        # build the Live and Debian Installer images
+make iso-live   # build only the Live desktop ISO
+make iso-installer # build only the Debian Installer DVD
 make test       # lint + branding + ISO structure + checksum + packages
 make test-boot  # headless BIOS and UEFI QEMU smoke test
 make checksum   # verify the ISO against its .sha256
-make publish    # upload the ISO to a GitHub release as one asset
+make publish    # publish both images; oversized files are split into parts
 make clean      # remove build/work and build/output
 make distclean  # also remove in-tree live-build leftovers
 ```
 
 `make test`, `make test-boot` and `make checksum` need an ISO in
-`build/output/`.  `make iso` is the only step that needs Docker root
-privileges inside the container; it is never run by CI on pull requests.
+`build/output/`. Docker remains useful for package-list checks, but the ISO
+build scripts themselves do not use it.
 
 ## Build pipeline
 
-1. `scripts/build/build-iso.sh` starts the container and checks disk space.
+1. `scripts/build/build-iso.sh` checks the host tools and disk space.
 2. `scripts/build/render-boot-branding.py` samples the animated logo into
    the boot-menu splash, Plymouth frames and static logo images under
    `build/generated/`.
 3. `scripts/build/sync-branding-assets.py` stages wallpapers and builds the
    `Velcora` icon theme.
 4. `scripts/build/stage-live-config.sh` copies `boot/`, `debian/`,
-   `desktop/` and `branding/` fonts into `build/work/live-build/config/`.
-5. `lb config` (from `build/live-build/auto/config`) and `lb build` produce
-   `build/output/velcora-<version>-amd64.iso`, its `.sha256` and
+   `desktop/` and `branding/` fonts into `build/work/live/live-build/config/`.
+5. `lb config` and privileged `lb build` produce
+   `build/output/velcora-<version>-live-amd64.iso`, its `.sha256` and
    `build/output/build.log`.
+6. `scripts/build/build-installer-iso.sh` builds the Simple-CDD profile and
+   Debian Installer DVD with Velcora's selected package set and branding.
+   `scripts/build/run-simple-cdd.py` skips Trixie's removed i386 installer
+   manifest in memory without modifying the installed Simple-CDD package.
 
 ## Layout
 

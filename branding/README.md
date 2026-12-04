@@ -23,7 +23,7 @@ the build renders and stages it.
   family, `variable/` and `webfonts/` are source material and are not
   installed.
 - `colours/`: the VELCORA palette.  `palette.json` and `palette.css` are the
-  reference values; the boot renderer still hardcodes the same midnight and
-  blue tokens.
+  source values used by the boot-art renderer and the Debian Installer
+  splash; `palette.css` mirrors the JSON tokens for web styling.
 
 Rendered output goes to `build/generated/` and is not committed.

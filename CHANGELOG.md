@@ -5,6 +5,28 @@ All notable changes to VELCORA Linux are recorded here.  The format follows
 yet at a stable release, so entries use the development version from
 `VERSION`.
 
+## [Unreleased]
+
+### Added
+
+- Separate Live and Debian Installer image build targets; a new Installer
+  profile installs the Velcora Xfce cloud-administration workstation.
+- `Velcora Tweaks` menu for updating the system and launching the VirtualBox
+  Guest Additions helper.
+- Native host-tool ISO build scripts patterned after Kali's `build.sh`,
+  replacing Docker for the Live and Debian Installer build paths.
+- Separate release assets and download-page entries for Live and Installer
+  image types.
+- Release publishing now validates that the tag matches `VERSION`, requires a
+  dated changelog entry and refuses to overwrite an existing GitHub release.
+
+### Notes
+
+- The new Installer image and Tweaks menu have not yet been built into ISOs or
+  verified in a full installation. Velcora does not publish its own APT
+  repository or metapackages; other desktop environments are outside its
+  cloud-administration scope.
+
 ## [0.1.0-dev] - 2026-11-16
 
 First development image.  Not a stable release; see *Known limitations*.
@@ -12,7 +34,7 @@ First development image.  Not a stable release; see *Known limitations*.
 ### Added
 
 - Reproducible live-build pipeline for Debian 13 (trixie) amd64: `make iso`
-  runs in a `debian:trixie` container and writes
+  invokes the host's live-build and Simple-CDD tools and writes
   `build/output/velcora-0.1.0-dev-amd64.iso` plus a SHA-256 file and build
   log.
 - Hybrid BIOS/UEFI image with branded isolinux and GRUB menus, a 30-second

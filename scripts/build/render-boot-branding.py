@@ -7,11 +7,9 @@ this script samples the animation into PNG frames and composes the static
 boot-menu splash.  The same rendered logo is used for the LightDM greeter,
 Calamares and the installer launcher icon, so there is one source of truth.
 
-Run inside a Debian container with python3 and librsvg2-bin:
+Requires python3 and librsvg2-bin (provides rsvg-convert):
 
-    docker run --rm -v "$PWD:/work" -w /work debian:trixie \
-        bash -c 'apt-get update && apt-get install -y python3 librsvg2-bin \
-                 && python3 scripts/build/render-boot-branding.py'
+    python3 scripts/build/render-boot-branding.py
 
 Outputs (relative to --output, which defaults to build/generated):
   bootloaders/splash.svg
@@ -34,6 +32,8 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+
+from branding_palette import load_palette
 
 # Animation timing from the source SVG.
 CYCLE_SECONDS = 9.0
@@ -155,18 +155,18 @@ def inline_rig(defs: str, rig: str, seconds: float, transform: str | None = None
     return f'<defs>{defs}</defs>\n{rig}'
 
 
-def background() -> str:
-    return """
+def background(palette: dict[str, str]) -> str:
+    return f"""
   <defs>
     <linearGradient id="background" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#070A10"/>
-      <stop offset="0.55" stop-color="#0B0F17"/>
-      <stop offset="1" stop-color="#06090F"/>
+      <stop offset="0" stop-color="{palette['navy']}"/>
+      <stop offset="0.55" stop-color="{palette['midnight']}"/>
+      <stop offset="1" stop-color="{palette['midnight']}"/>
     </linearGradient>
     <radialGradient id="glow" cx="50%" cy="38%" r="58%">
-      <stop offset="0" stop-color="#1F6FEB" stop-opacity="0.26"/>
-      <stop offset="0.55" stop-color="#1F6FEB" stop-opacity="0.06"/>
-      <stop offset="1" stop-color="#0B0F17" stop-opacity="0"/>
+      <stop offset="0" stop-color="{palette['blue']}" stop-opacity="0.26"/>
+      <stop offset="0.55" stop-color="{palette['blue']}" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="{palette['midnight']}" stop-opacity="0"/>
     </radialGradient>
   </defs>
   <rect width="100%" height="100%" fill="url(#background)"/>
@@ -206,6 +206,13 @@ def main() -> int:
     generated = (arguments.output or repo / "build" / "generated").resolve()
     includes = generated / "includes.chroot"
     bootloaders = generated / "bootloaders"
+    palette = load_palette(repo / "branding" / "colours" / "palette.json")
+    required_tokens = {"navy", "midnight", "blue", "slate", "azure"}
+    missing_tokens = sorted(required_tokens - palette.keys())
+    if missing_tokens:
+        raise SystemExit(
+            f"branding palette is missing required tokens: {', '.join(missing_tokens)}"
+        )
     theme_source = repo / "boot" / "plymouth" / "velcora"
     for name in ("velcora.plymouth", "velcora.script"):
         if not (theme_source / name).is_file():
@@ -219,25 +226,25 @@ def main() -> int:
         work = Path(temporary)
 
         # Boot menu splash: 800x600 source, live-build renders 640x480 for
-        # isolinux and 800x600 for GRUB.  270 px whale centred above the menu.
-        splash_rig = inline_rig(
+        # isolinux and 800x600 for GRUB. The logo is centred above the menu.
+        boot_logo = inline_rig(
             defs, rig, 0.0, transform="translate(400,165) scale(0.2930) rotate(0)"
         )
         write_svg(
             bootloaders / "splash.svg",
-            background() + f'<g class="whale-rig">{splash_rig}</g>',
+            background(palette) + f'<g class="whale-rig">{boot_logo}</g>',
             800,
             600,
             "0 0 800 600",
         )
         log(f"wrote {bootloaders / 'splash.svg'}")
 
-        # Plymouth background and animation frames.  Frames are cropped to
-        # the whale's bounding box so the script can position and scale them
+        # Plymouth background and logo animation frames. Frames are cropped to
+        # the logo's bounding box so the script can position and scale them
         # independently of the display resolution.
         write_svg(
             work / "background.svg",
-            background(),
+            background(palette),
             1920,
             1080,
             "0 0 1920 1080",
@@ -257,8 +264,8 @@ def main() -> int:
         # the fill to the reported boot progress, so the images stay tiny and
         # the initramfs does not grow noticeably.
         for name, colour in (
-            ("progress-track.png", "#1B2433"),
-            ("progress-fill.png", "#58A6FF"),
+            ("progress-track.png", palette["slate"]),
+            ("progress-fill.png", palette["azure"]),
         ):
             source = work / name.replace(".png", ".svg")
             write_svg(

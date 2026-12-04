@@ -17,7 +17,8 @@ new hues.
 
 Usage files:
 
-- `palette.json` — tokens with hex, RGB and role for tooling.
+- `palette.json` — source of truth for tooling, including the boot-art
+  renderer and installer splash.
 - `palette.css` — CSS custom properties (`--velcora-*`).
 
 Contrast ratios (WCAG 2.1):
